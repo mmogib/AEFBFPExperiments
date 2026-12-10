@@ -1,0 +1,35 @@
+# Julia artifacts
+*.cov
+*.mem
+*.ji
+.julia/
+build/
+deps/deps.jl
+
+# Generated results
+results/**
+!results/.gitkeep
+!results/**/
+!results/**/.gitkeep
+
+# Temporary files
+tmp/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Local tool configuration
+CLAUDE.md
+AGENTS.md
+.claude/
+.codex/
+.agents/
+.cursor/
+.aider*

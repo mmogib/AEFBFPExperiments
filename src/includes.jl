@@ -1,0 +1,15 @@
+# Shared implementation loaded by the experiment entry points.
+
+const REPO_ROOT = normpath(joinpath(@__DIR__, ".."))
+include(joinpath(@__DIR__, "deps.jl"))
+include(joinpath(@__DIR__, "reproducibility.jl"))
+include(joinpath(@__DIR__, "types.jl"))
+include(joinpath(@__DIR__, "io_utils.jl"))
+include(joinpath(@__DIR__, "callbacks.jl"))
+include(joinpath(@__DIR__, "resolvents.jl"))
+include(joinpath(@__DIR__, "problems.jl"))
+include(joinpath(@__DIR__, "algorithm_types.jl"))
+include(joinpath(REPO_ROOT, "configs", "baseline_parameters.jl"))
+include(joinpath(@__DIR__, "algorithm.jl"))
+include(joinpath(@__DIR__, "benchmark.jl"))
+include(joinpath(@__DIR__, "timing_protocol_v2.jl"))
