@@ -44,12 +44,14 @@ julia --project=. scripts/optimal_control/double_integrator_control/s20_aefbfp_p
 julia --project=. scripts/s70_parameters_table.jl
 julia --project=. scripts/compressed_sensing/s30_benchmark.jl --quick
 julia --project=. scripts/compressed_sensing/s35_timing_v2.jl --quick
+julia --project=. scripts/compressed_sensing/s55_matched_tolerance.jl --quick --no-timing
 julia --project=. scripts/compressed_sensing/s70_tables.jl --quick
 julia --project=. scripts/optimal_control/double_integrator_control/s30_benchmark.jl --quick
 julia --project=. scripts/optimal_control/double_integrator_control/s35_timing_v2.jl --quick
 julia --project=. scripts/optimal_control/double_integrator_control/s70_tables.jl --quick
 julia --project=. scripts/optimal_control/harmonic_oscillator/s30_benchmark.jl --quick
 julia --project=. scripts/optimal_control/harmonic_oscillator/s35_timing_v2.jl --quick
+julia --project=. scripts/optimal_control/harmonic_oscillator/s55_stepsize_summary.jl --quick
 julia --project=. scripts/optimal_control/harmonic_oscillator/s70_tables.jl --quick
 ```
 
@@ -71,10 +73,11 @@ The search evaluates 101 Latin-hypercube points on the double-integrator problem
 ```text
 julia --project=. scripts/compressed_sensing/s30_benchmark.jl
 julia --project=. scripts/compressed_sensing/s35_timing_v2.jl
+julia --project=. scripts/compressed_sensing/s55_matched_tolerance.jl
 julia --project=. scripts/compressed_sensing/s70_tables.jl
 ```
 
-The commands create `results/compressed_sensing/experiments.db`, run manifests, a timing summary CSV, and `tables/cs_results_12.tex`, `tables/cs_results_34.tex`, and `tables/cs_accuracy.tex`. These files contain the four compressed-sensing case comparisons and terminal-accuracy summaries. The earlier production benchmark took about 7 minutes and its timing pass about 11 minutes.
+The commands create `results/compressed_sensing/experiments.db`, run manifests, a timing summary CSV, and `tables/cs_results_12.tex`, `tables/cs_results_34.tex`, and `tables/cs_accuracy.tex`. The matched-tolerance command writes per-start data, residual histories, summaries, and ready-to-use LaTeX rows below `results/compressed_sensing/matched_tolerance/`, with manifests under `results/compressed_sensing/manifests/`. These files contain the four compressed-sensing case comparisons, terminal-accuracy summaries, and the comparison at common residual tolerances. The earlier production benchmark took about 7 minutes and its timing pass about 11 minutes. A full matched-tolerance run with elapsed-time replays took about 24 minutes on the reference machine.
 
 ### Double integrator
 
@@ -101,10 +104,11 @@ The last command additionally writes `oc_di_fine.tex`. Earlier production logs m
 ```text
 julia --project=. scripts/optimal_control/harmonic_oscillator/s30_benchmark.jl
 julia --project=. scripts/optimal_control/harmonic_oscillator/s35_timing_v2.jl
+julia --project=. scripts/optimal_control/harmonic_oscillator/s55_stepsize_summary.jl
 julia --project=. scripts/optimal_control/harmonic_oscillator/s70_tables.jl
 ```
 
-This creates the `K=50,100,200` comparison and `results/optimal_control/harmonic_oscillator/tables/oc_harmonic.tex`. Earlier production runs took about 2 minutes including timing.
+This creates the `K=50,100,200` comparison and `results/optimal_control/harmonic_oscillator/tables/oc_harmonic.tex`. The stepsize command writes all per-start terminal and maximum stepsizes and a grouped summary below `results/optimal_control/harmonic_oscillator/stepsizes/`, with manifests in the adjacent `manifests/` folder. Earlier production runs took about 2 minutes including timing.
 
 ## Figures
 

@@ -2,7 +2,7 @@
 # s55_matched_tolerance.jl
 # ============================================================================
 #
-# Purpose (revision: Reviewer 1, comment M4; Reviewer 2, comment C3)
+# Purpose
 #   Rerun the compressed-sensing benchmark using a common optimality residual
 #   as the stopping criterion. The same accuracy levels are used for all
 #   methods.
@@ -25,8 +25,8 @@
 #   evaluations are not included in the F-evaluation counts; the solvers
 #   count only algorithmic evaluations made through algorithm_B!.
 #
-# CPU time at each tolerance
-#   Measure the CPU time in a separate replay without residual monitoring.
+# Elapsed time at each tolerance
+#   Measure elapsed wall-clock time in a separate replay without residual monitoring.
 #   For each tolerance, run the solver with MaxIterStopping(k_tol), set
 #   monitor_residual = false, perform one warm-up run, and then use three
 #   timed repetitions. Report the median time.
@@ -49,7 +49,7 @@
 #       Solved counts and median values for each case, method, and tolerance.
 #
 #   table_matched_tolerance.tex
-#       LaTeX table body for the manuscript.
+#       LaTeX rows matching the reported comparison table.
 #
 #   history_start1.csv
 #       Residual history for start 1 across all cases and methods.
@@ -59,7 +59,7 @@
 #   julia --project=. scripts/compressed_sensing/s55_matched_tolerance.jl
 #   julia --project=. scripts/compressed_sensing/s55_matched_tolerance.jl --maxiter=20000
 #   julia --project=. scripts/compressed_sensing/s55_matched_tolerance.jl --cases=M256_N512_k30 --methods=AEFBFP,IFRAB
-#   julia --project=. scripts/compressed_sensing/s55_matched_tolerance.jl --no-timing   # skip CPU replays
+#   julia --project=. scripts/compressed_sensing/s55_matched_tolerance.jl --no-timing   # skip elapsed-time replays
 # ============================================================================
 
 include(joinpath(@__DIR__, "s30_benchmark.jl"))
@@ -134,11 +134,11 @@ function check_stop(cb::MatchedToleranceStopping, state::SolverState)
 end
 
 # ----------------------------------------------------------------------------
-# Monitoring-free CPU replay to a given iteration count
+# Monitoring-free elapsed-time replay to a given iteration count
 # ----------------------------------------------------------------------------
 
-function mt_replay_cpu_ms(alg, prob::TestProblem, x0::Vector{Float64},
-                          k::Int, expected_fevals::Int; reps::Int = MT_TIMING_REPS)
+function mt_replay_elapsed_ms(alg, prob::TestProblem, x0::Vector{Float64},
+                              k::Int, expected_fevals::Int; reps::Int = MT_TIMING_REPS)
     k >= 1 || return NaN
     run_once() = solve(alg, prob, copy(x0);
                        stopping = (MaxIterStopping(k),), observers = (),
@@ -210,11 +210,43 @@ function mt_main(args = ARGS)
 
         for case_id in cfg.cases
             case_index = findfirst(c -> c.problem == case_id, DEFAULT_CASES)
+            case_index === nothing && error("unknown case: $case_id")
             case = DEFAULT_CASES[case_index]
             prob = build_reference_problem(case; case_index = case_index,
                                             gamma = GAMMA_REF,
                                             n_inits = DEFAULT_INITIAL_POINTS)
+            parameters = Dict{String,Any}()
+            for method in cfg.methods
+                alg_for_manifest = build_algorithm(nothing, method)
+                parameters[method] = Dict(
+                    string(field) => repr(getfield(alg_for_manifest, field))
+                    for field in fieldnames(typeof(alg_for_manifest))
+                )
+            end
+            manifest_name = cfg.quick ? "matched_quick_$(case_id).json" : "matched_$(case_id).json"
+            manifest_path = joinpath(RESULT_ROOT, "manifests", manifest_name)
+            write_run_manifest(manifest_path;
+                runtime = runtime,
+                protocol = (
+                    name = "compressed_sensing_matched_tolerance_v1",
+                    case = case_id,
+                    dimensions = (M = case.M, N = case.N, k = case.k),
+                    gamma = GAMMA_REF,
+                    residual = "unit_step_lasso_fixed_point",
+                    tolerances = collect(MT_TOLS),
+                    consecutive_hits = MT_CONSEC,
+                    maxiter = cfg.maxiter,
+                    starts = cfg.starts,
+                    monitoring_evaluations_counted = false,
+                    elapsed_timing_repetitions = cfg.timing ? MT_TIMING_REPS : 0,
+                ),
+                seeds = prob.metadata.seeds,
+                hashes = prob.metadata.hashes,
+                parameters = parameters,
+                project_manifest = joinpath(REPO_ROOT, "Manifest.toml"),
+            )
             println(tee, "\n[$(case_id)]  $(case_title(case))")
+            println(tee, "  manifest: $(manifest_path)")
 
             for method in cfg.methods
                 alg = build_algorithm(nothing, method)
@@ -232,14 +264,14 @@ function mt_main(args = ARGS)
 
                     for (i, tol) in enumerate(MT_TOLS)
                         reached = cb.hit_iter[i] > 0
-                        cpu_ms = (reached && cfg.timing) ?
-                            mt_replay_cpu_ms(alg, prob, init.x0, cb.hit_iter[i], cb.hit_fevals[i]) : NaN
+                        elapsed_ms = (reached && cfg.timing) ?
+                            mt_replay_elapsed_ms(alg, prob, init.x0, cb.hit_iter[i], cb.hit_fevals[i]) : missing
                         push!(per_start, (
                             case = case_id, method = method, start = init.seed_idx,
                             tol = tol, reached = reached,
                             iterations = reached ? cb.hit_iter[i] : missing,
                             f_evals = reached ? cb.hit_fevals[i] : missing,
-                            cpu_ms = reached ? cpu_ms : missing,
+                            elapsed_ms = elapsed_ms,
                             mse = reached ? cb.hit_mse[i] : missing,
                             objective = reached ? cb.hit_objective[i] : missing,
                             final_flag = string(result.flag),
@@ -289,7 +321,7 @@ function mt_summary(df::DataFrame, cfg)
                      solved = n, total = nrow(sub),
                      med_iterations = med(ok.iterations),
                      med_f_evals = med(ok.f_evals),
-                     med_cpu_ms = n == 0 || all(ismissing, ok.cpu_ms) ? missing : med(ok.cpu_ms),
+                     med_elapsed_ms = n == 0 || all(ismissing, ok.elapsed_ms) ? missing : med(ok.elapsed_ms),
                      med_mse = med(ok.mse)))
     end
     return DataFrame(rows)
@@ -298,7 +330,7 @@ end
 function mt_print_summary(s::DataFrame, io)
     println(io, "\n--- matched-tolerance summary (medians over solved starts) ---")
     @printf(io, "  %-15s %-6s %-7s %7s %10s %10s %10s %11s\n",
-            "case", "tol", "method", "solved", "iter", "F-evals", "CPU(ms)", "MSE")
+            "case", "tol", "method", "solved", "iter", "F-evals", "Elapsed(ms)", "MSE")
     for r in eachrow(s)
         if r.solved == 0
             @printf(io, "  %-15s %-6.0e %-7s %3d/%-3d %10s %10s %10s %11s\n",
@@ -307,7 +339,7 @@ function mt_print_summary(s::DataFrame, io)
             @printf(io, "  %-15s %-6.0e %-7s %3d/%-3d %10.1f %10.1f %10s %11.3e\n",
                     r.case, r.tol, r.method, r.solved, r.total, r.med_iterations,
                     r.med_f_evals,
-                    ismissing(r.med_cpu_ms) ? "-" : @sprintf("%.2f", r.med_cpu_ms),
+                    ismissing(r.med_elapsed_ms) ? "-" : @sprintf("%.2f", r.med_elapsed_ms),
                     r.med_mse)
         end
     end
@@ -316,27 +348,25 @@ end
 "LaTeX rows: one block per case, one row per method, columns per tolerance."
 function mt_write_latex(s::DataFrame, path::String, cfg)
     open(path, "w") do io
-        println(io, "% Auto-generated by s55_matched_tolerance.jl. Columns per tolerance:")
-        println(io, "% solved/10 & median Iter & median F-evals & median CPU (ms)")
+        println(io, "% Auto-generated by s55_matched_tolerance.jl.")
+        println(io, "% Columns: case, method, then solved/total and median F-evals at each tolerance.")
         for case_id in cfg.cases
-            case = CASE_BY_NAME[case_id]
-            println(io, "\\multicolumn{13}{l}{\\textit{\$M=$(case.M),\\ N=$(case.N),\\ k=$(case.k)\$}}\\\\")
+            case_index = findfirst(c -> c.problem == case_id, DEFAULT_CASES)
+            case_index === nothing && error("unknown case: $case_id")
             for method in cfg.methods
-                cells = String[method]
+                cells = String[string(case_index), "\\" * method]
                 for tol in MT_TOLS
                     r = s[(s.case .== case_id) .& (s.method .== method) .& (s.tol .== tol), :]
                     if nrow(r) == 0 || r.solved[1] == 0
-                        push!(cells, "0/$(nrow(r) == 0 ? cfg.starts : r.total[1])", "DNC", "DNC", "DNC")
+                        push!(cells, "0/$(nrow(r) == 0 ? cfg.starts : r.total[1])", "DNC")
                     else
                         push!(cells, "$(r.solved[1])/$(r.total[1])",
-                              @sprintf("%.1f", r.med_iterations[1]),
-                              @sprintf("%.1f", r.med_f_evals[1]),
-                              ismissing(r.med_cpu_ms[1]) ? "--" : @sprintf("%.1f", r.med_cpu_ms[1]))
+                              @sprintf("%.1f", r.med_f_evals[1]))
                     end
                 end
                 println(io, join(cells, " & "), " \\\\")
             end
-            println(io, "\\midrule")
+            case_id == last(cfg.cases) || println(io, "\\midrule")
         end
     end
     return path

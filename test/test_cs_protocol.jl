@@ -69,6 +69,30 @@ include(joinpath(@__DIR__, "..", "scripts", "compressed_sensing", "s30_benchmark
     @test occursin("reference_problem_start", plot_source)
     @test !occursin("resolved_aefbfp_params(db;", plot_source)
     @test !occursin("prob = build_problem(case;", plot_source)
+
+    matched_path = joinpath(@__DIR__, "..", "scripts", "compressed_sensing",
+                            "s55_matched_tolerance.jl")
+    matched_source = read(matched_path, String)
+    @test occursin("const MT_TOLS = (1.0e-3, 1.0e-4, 1.0e-5)", matched_source)
+    @test occursin("const MT_CONSEC = 2", matched_source)
+    @test occursin("const MT_MAXITER_DEFAULT = 10_000", matched_source)
+    @test occursin("cb.hit_fevals[i] = state.f_evals", matched_source)
+    @test occursin("monitor_residual = false", matched_source)
+    @test occursin("write_run_manifest", matched_source)
+    @test occursin("cells = String[string(case_index), \"\\\\\" * method]", matched_source)
+    @test !occursin("multicolumn{13}", matched_source)
+    @test !occursin(r"(?i)using\s+plots|import\s+plots", matched_source)
+    @test isfile(joinpath(@__DIR__, "..", "results", "compressed_sensing",
+                          "matched_tolerance", ".gitkeep"))
+
+    stepsize_path = joinpath(@__DIR__, "..", "scripts", "optimal_control",
+                             "harmonic_oscillator", "s55_stepsize_summary.jl")
+    stepsize_source = read(stepsize_path, String)
+    @test occursin("terminal_step = last(history.history).step_size", stepsize_source)
+    @test occursin("maximum(record.step_size for record in history.history)", stepsize_source)
+    @test !occursin(r"(?i)using\s+plots|import\s+plots", stepsize_source)
+    @test isfile(joinpath(@__DIR__, "..", "results", "optimal_control",
+                          "harmonic_oscillator", "stepsizes", ".gitkeep"))
 end
 
 end
